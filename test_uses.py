@@ -33,3 +33,20 @@ def test_results_are_saved(tmp_path, monkeypatch, capsys):
         uses.main(["lanes", "missing.jpg"])
     with pytest.raises(SystemExit, match="Usage"):
         uses.main(["fly", "road.jpg"])
+
+
+def test_the_corners_of_the_paper_are_found():
+    corners = uses.paper_corners(sample("paper.jpg"))
+    assert np.abs(corners - [(230, 40), (590, 110), (500, 560), (120, 470)]).max() < 6
+
+
+def test_the_scanned_paper_is_straight():
+    page, _ = uses.scan(sample("paper.jpg"))
+    # Paper up to the border: without the turn, the brown table would show in the corners
+    corners = [page[y, x].min() for y in (8, -8) for x in (8, -8)]
+    assert min(corners) > 200
+
+
+def test_a_photo_without_paper_is_explained():
+    with pytest.raises(ValueError, match="darker table"):
+        uses.scan(np.full((300, 300, 3), 120, np.uint8))

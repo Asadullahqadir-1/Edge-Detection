@@ -1,4 +1,5 @@
 """Usage: python uses.py lanes road.jpg        draws the lane lines of a road
+       python uses.py scan paper.jpg        cuts out a sheet of paper and makes it straight
 
 Saves the result in results/."""
 import sys
@@ -44,7 +45,33 @@ def draw_lanes(image: np.ndarray) -> tuple[np.ndarray, str]:
     return result, f"Found: {', '.join(lines) or 'no'} lane line(s)"
 
 
-USES = {"lanes": draw_lanes}
+def paper_corners(image: np.ndarray) -> np.ndarray | None:
+    """The corners of the largest sheet: top left, top right, bottom right, bottom left. None if there is no sheet."""
+    height, width = image.shape[:2]
+    scale = min(1, 600 / max(height, width))  # small print disappears, and the border stays
+    small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    found = cv2.dilate(edges.canny(edges.denoise(small, 6)), np.ones((3, 3), np.uint8))
+    outlines, _ = cv2.findContours(found, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    for outline in sorted(outlines, key=cv2.contourArea, reverse=True)[:5]:
+        shape = cv2.approxPolyDP(outline, 0.03 * cv2.arcLength(outline, True), True)
+        if len(shape) == 4 and cv2.isContourConvex(shape) and cv2.contourArea(shape) > 0.1 * small.shape[0] * small.shape[1]:
+            points = shape.reshape(4, 2).astype(np.float32) / scale
+            total, difference = points.sum(axis=1), np.diff(points, axis=1).ravel()
+            return points[[total.argmin(), difference.argmin(), total.argmax(), difference.argmax()]]
+    return None
+
+
+def scan(image: np.ndarray) -> tuple[np.ndarray, str]:
+    corners = paper_corners(image)
+    if corners is None:
+        raise ValueError("No sheet of paper was found. Lay it on a darker table, with all four corners in the photo.")
+    side = lambda a, b: float(np.linalg.norm(corners[a] - corners[b]))
+    width, height = round(max(side(0, 1), side(3, 2))), round(max(side(0, 3), side(1, 2)))
+    target = np.float32([(0, 0), (width, 0), (width, height), (0, height)])
+    return cv2.warpPerspective(image, cv2.getPerspectiveTransform(corners, target), (width, height)), f"Paper of {width} x {height} pixels"
+
+
+USES = {"lanes": draw_lanes, "scan": scan}
 
 
 def main(arguments=None) -> None:
