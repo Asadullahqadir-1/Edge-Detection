@@ -45,3 +45,10 @@ def test_files_that_are_not_pictures_are_explained(tmp_path):
     for name, message in (("a.png", "not a picture"), ("empty.png", "not a picture"), ("b.png", "no file")):
         with pytest.raises(ValueError, match=message):
             edges.read(tmp_path / name)
+
+
+def test_canny_adapts_to_a_dark_photo(square):
+    dark = np.where(square > 0, 60, 40).astype(np.uint8)
+    dark = cv2.GaussianBlur(dark, (3, 3), 0)
+    assert not cv2.Canny(edges.gray(dark), 100, 200).any()  # the fixed numbers of the notebook find nothing
+    assert edges.canny(dark)[27:33, 50].any() and not edges.canny(dark)[40:60, 40:60].any()

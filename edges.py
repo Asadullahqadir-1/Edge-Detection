@@ -37,9 +37,15 @@ def laplacian(image: np.ndarray) -> np.ndarray:
     return stretch(np.abs(cv2.Laplacian(gray(image), cv2.CV_64F)))
 
 
-def canny(image: np.ndarray, low: int = 100, high: int = 200) -> np.ndarray:
-    """Thin, clean edges: strong ones, and weak ones that are connected to a strong one."""
-    return cv2.Canny(gray(image), low, high)
+def canny(image: np.ndarray, high: float | None = None) -> np.ndarray:
+    """Thin, clean edges: strong ones, and weak ones that are connected to a strong one.
+
+    `high` says how strong an edge must be. By default it is chosen for each picture with Otsu's method,
+    because a fixed number finds nothing in a dark photo and far too much in a bright one."""
+    picture = gray(image)
+    if high is None:
+        high = cv2.threshold(picture, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0]
+    return cv2.Canny(picture, high / 2, high)
 
 
 METHODS = {"Sobel": sobel, "Laplacian": laplacian, "Canny": canny}
