@@ -52,3 +52,12 @@ def test_canny_adapts_to_a_dark_photo(square):
     dark = cv2.GaussianBlur(dark, (3, 3), 0)
     assert not cv2.Canny(edges.gray(dark), 100, 200).any()  # the fixed numbers of the notebook find nothing
     assert edges.canny(dark)[27:33, 50].any() and not edges.canny(dark)[40:60, 40:60].any()
+
+
+def test_noise_is_removed_and_the_square_stays(square):
+    noise = np.random.default_rng(1).normal(0, 15, square.shape)
+    noisy = np.clip(square * 0.6 + 50 + noise, 0, 255).astype(np.uint8)
+    inside = np.s_[38:62, 38:62]
+    before, after = (np.count_nonzero(edges.canny(p, high=60)[inside]) for p in (noisy, edges.denoise(noisy, 8)))
+    assert before > 20 and after == 0
+    assert edges.canny(edges.denoise(noisy, 8))[27:33, 40:60].any(axis=0).all()

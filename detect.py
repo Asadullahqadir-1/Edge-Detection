@@ -1,4 +1,4 @@
-"""Usage: python detect.py photo.jpg [more pictures or folders] [--out results]
+"""Usage: python detect.py photo.jpg [more pictures or folders] [--out results] [--clean 5]
 
 Saves one picture for each photo, with the original and the edges from three methods side by side."""
 import argparse
@@ -26,9 +26,10 @@ def part(image: np.ndarray, title: str) -> np.ndarray:
     return cv2.putText(colour, title, (8, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (30, 30, 30), 2, cv2.LINE_AA)
 
 
-def sheet(image: np.ndarray) -> np.ndarray:
+def sheet(image: np.ndarray, clean: int = 0) -> np.ndarray:
     image = smaller(image)
-    parts = [part(image, "Original")] + [part(method(image), name) for name, method in edges.METHODS.items()]
+    cleaned = edges.denoise(image, clean)
+    parts = [part(image, "Original")] + [part(method(cleaned), name) for name, method in edges.METHODS.items()]
     return np.hstack(parts)
 
 
@@ -49,11 +50,12 @@ def main(arguments=None) -> int:
     parser = argparse.ArgumentParser(description="Compare three ways to find edges.")
     parser.add_argument("pictures", nargs="+", help="pictures, or folders with pictures")
     parser.add_argument("--out", type=Path, default=Path("results"), help="folder for the results")
+    parser.add_argument("--clean", type=int, default=0, choices=range(11), metavar="0-10", help="remove noise first, for grainy photos")
     args = parser.parse_args(arguments)
     failed = 0
     for path in pictures(args.pictures):
         try:
-            result = sheet(edges.read(path))
+            result = sheet(edges.read(path), args.clean)
         except ValueError as e:  # one bad file must not stop the others
             print(f"Skipped: {e}", file=sys.stderr)
             failed += 1

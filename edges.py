@@ -48,4 +48,11 @@ def canny(image: np.ndarray, high: float | None = None) -> np.ndarray:
     return cv2.Canny(picture, high / 2, high)
 
 
+def denoise(image: np.ndarray, strength: int) -> np.ndarray:
+    """Remove noise but keep edges sharp. Strength 0 changes nothing, and 10 is strong."""
+    if not 0 <= strength <= 10:
+        raise ValueError("The strength must be from 0 to 10.")
+    return cv2.bilateralFilter(image, 9, strength * 10, strength * 10) if strength else image
+
+
 METHODS = {"Sobel": sobel, "Laplacian": laplacian, "Canny": canny}
