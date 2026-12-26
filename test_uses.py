@@ -50,3 +50,11 @@ def test_the_scanned_paper_is_straight():
 def test_a_photo_without_paper_is_explained():
     with pytest.raises(ValueError, match="darker table"):
         uses.scan(np.full((300, 300, 3), 120, np.uint8))
+
+
+def test_every_coin_is_counted_once():
+    found = uses.things(sample("coins.jpg"))
+    assert len(found) == len(COINS)
+    for x, y, _ in COINS:
+        assert sum(cv2.pointPolygonTest(outline, (x, y), False) > 0 for outline in found) == 1
+    assert uses.count(np.full((200, 200, 3), 90, np.uint8))[1] == "Counted 0"

@@ -1,5 +1,6 @@
 """Usage: python uses.py lanes road.jpg        draws the lane lines of a road
        python uses.py scan paper.jpg        cuts out a sheet of paper and makes it straight
+       python uses.py count coins.jpg       counts separate things, such as coins or fruit
 
 Saves the result in results/."""
 import sys
@@ -71,7 +72,26 @@ def scan(image: np.ndarray) -> tuple[np.ndarray, str]:
     return cv2.warpPerspective(image, cv2.getPerspectiveTransform(corners, target), (width, height)), f"Paper of {width} x {height} pixels"
 
 
-USES = {"lanes": draw_lanes, "scan": scan}
+def things(image: np.ndarray) -> list[np.ndarray]:
+    """The outlines of separate things on a plain background, largest first. Things that touch count as one."""
+    found = edges.canny(edges.denoise(image, 6))
+    closed = cv2.morphologyEx(found, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    outlines, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    hulls = sorted(map(cv2.convexHull, outlines), key=cv2.contourArea, reverse=True)
+    # Specks of dust and noise are far smaller than the largest thing
+    return [h for h in hulls if cv2.contourArea(h) > max(100, 0.05 * cv2.contourArea(hulls[0]))]
+
+
+def count(image: np.ndarray) -> tuple[np.ndarray, str]:
+    result, found = image.copy(), things(image)
+    for number, outline in enumerate(found, 1):
+        cv2.drawContours(result, [outline], -1, (60, 40, 230), 3, cv2.LINE_AA)
+        x, y, width, height = cv2.boundingRect(outline)
+        cv2.putText(result, str(number), (x + width // 2 - 10, y + height // 2 + 10), cv2.FONT_HERSHEY_DUPLEX, 1, (30, 20, 120), 2, cv2.LINE_AA)
+    return result, f"Counted {len(found)}"
+
+
+USES = {"lanes": draw_lanes, "scan": scan, "count": count}
 
 
 def main(arguments=None) -> None:
